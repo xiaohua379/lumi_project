@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python login_automation.py)",
+      "Bash(playwright-cli open:*)",
+      "Bash(playwright-cli snapshot:*)",
+      "Bash(playwright-cli route:*)",
+      "Bash(playwright-cli eval:*)",
+      "Bash(playwright-cli close:*)",
+      "Bash(python test_new.py)",
+      "Bash(playwright-cli fill:*)",
+      "Bash(playwright-cli click:*)",
+      "Bash(playwright-cli press:*)",
+      "Bash(playwright-cli goto:*)",
+      "Bash(playwright-cli -s=admin route \"**/*\" --header=\"X-App-Token: eyJhbGciOiJIUzI1NiJ9.eyJtb2RlbCI6eyJuYW1lIjoiQWRtaW4iLCJjb2RlIjo3MDY5MzEyOTc2NDE2NzEwMzI3LCJmaWVsZCI6ImFkbWluX2xvZ2luX3Rva2VuIn0sImV4cCI6MTc3NzEwNDI0OX0.WESLUnL49r4olv4qZzitJlAK8XLsK9mr9MEprOCI8yw\")",
+      "Bash(playwright-cli -s=admin reload)",
+      "Bash(playwright-cli -s=admin goto https://admin.juanliuhui.com/login)",
+      "Bash(playwright-cli -s=admin localstorage-list)",
+      "Bash(git reset:*)",
+      "Bash(git update-ref:*)",
+      "Bash(git rm:*)"
+    ]
+  }
+}

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品同步工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f5f6fa;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+        .header p {
+            margin-top: 8px;
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        .form {
+            padding: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn:hover {
+            opacity: 0.9;
+        }
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .log {
+            margin: 0 30px 30px;
+            background: #1e1e1e;
+            border-radius: 8px;
+            padding: 16px;
+            font-family: "Consolas", "Monaco", monospace;
+            font-size: 13px;
+            color: #d4d4d4;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+        }
+        .log.show {
+            display: block;
+        }
+        .log .entry {
+            margin-bottom: 6px;
+            line-height: 1.5;
+        }
+        .log .success {
+            color: #4ec9b0;
+        }
+        .log .error {
+            color: #f48771;
+        }
+        .log .info {
+            color: #9cdcfe;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>商品同步工具</h1>
+            <p>从源平台获取商品信息，同步到商家伙伴平台</p>
+        </div>
+        <form class="form" id="syncForm">
+            <div class="form-group">
+                <label for="product_name">商品名称</label>
+                <input type="text" id="product_name" name="product_name" required placeholder="多个商品用英文逗号分隔，如：苹果,香蕉,橙子">
+            </div>
+            <div class="form-group">
+                <label for="x_app_token">X-App-Token</label>
+                <input type="text" id="x_app_token" name="x_app_token" required placeholder="请输入源平台 App Token">
+            </div>
+            <button type="submit" class="btn" id="submitBtn">开始同步</button>
+        </form>
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        const log = document.getElementById('log');
+        const form = document.getElementById('syncForm');
+        const submitBtn = document.getElementById('submitBtn');
+
+        function addLog(msg, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = `entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        async function login() {
+            const loginData = {
+                email: "wangyonghua@deercal.com",
+                password: "wangyonghua"
+            };
+            const loginRes = await fetch('https://store-merchant.deercal.com/api/merchant/auth/sign_in', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(loginData)
+            });
+            const accessToken = loginRes.headers.get('access-token');
+            const client = loginRes.headers.get('client');
+            addLog(`登录成功，Access-Token: ${accessToken}`, 'success');
+            return { accessToken, client };
+        }
+
+        async function getUploadToken(accessToken, client, fileName, fileSize) {
+            const uid = "wangyonghua@deercal.com";
+            const merchant_code = "VKHLTE0P";
+            const tokenRes = await fetch('https://store-merchant.deercal.com/api/merchant/uploads/token', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Access-Token': accessToken,
+                    'Client': client,
+                    'Uid': uid,
+                    'X-Merchant-Code': merchant_code,
+                    'Referer': 'https://store-merchant.deercal.com/products/new'
+                },
+                body: JSON.stringify({ file_name: fileName, size: fileSize })
+            });
+            addLog(`获取token响应状态: ${tokenRes.status}`, tokenRes.ok ? 'success' : 'error');
+            const tokenData = await tokenRes.json();
+            addLog(`获取token响应内容: ${JSON.stringify(tokenData)}`, 'info');
+            return tokenData.data ? tokenData.data.token : null;
+        }
+
+        async function uploadToQiniu(file, uploadToken) {
+            const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            const uid = crypto.randomUUID();
+            const key = `merchant/VKHLTE0P/${today}/${uid}.jpg`;
+
+            const formData = new FormData();
+            formData.append('file', file, key);
+            formData.append('token', uploadToken);
+            formData.append('key', key);
+            formData.append('fname', file.name);
+
+            const uploadRes = await fetch('https://upload.qiniup.com/', {
+                method: 'POST',
+                body: formData
+            });
+            return uploadRes.json();
+        }
+
+        async function uploadImages(images) {
+            const uid = "wangyonghua@deercal.com";
+            const merchant_code = "VKHLTE0P";
+            const imageHost = "https://store-files.deercal.com";
+            addLog('正在上传图片...', 'info');
+            try {
+                const uploaded_urls = [];
+                for (const imageUrl of images) {
+                    addLog(`处理图片: ${imageUrl}`, 'info');
+
+                    // 登录获取最新token
+                    const { accessToken, client } = await login();
+
+                    // 下载图片
+                    addLog('正在下载图片...', 'info');
+                    const imgRes = await fetch(imageUrl);
+                    const imgBlob = await imgRes.blob();
+                    addLog(`下载完成，大小: ${imgBlob.size} bytes`, 'success');
+
+                    // 生成文件名
+                    const fileName = `image_${Date.now()}.jpg`;
+                    const file = new File([imgBlob], fileName, { type: 'image/jpeg' });
+
+                    // 获取上传token
+                    const uploadToken = await getUploadToken(accessToken, client, fileName, imgBlob.size);
+                    if (!uploadToken) {
+                        addLog('获取上传token失败', 'error');
+                        uploaded_urls.push(null);
+                        continue;
+                    }
+
+                    // 上传到七牛
+                    addLog('正在上传到七牛...', 'info');
+                    const qiniuRes = await uploadToQiniu(file, uploadToken);
+                    addLog(`七牛上传响应: ${JSON.stringify(qiniuRes)}`, 'info');
+
+                    if (qiniuRes.key) {
+                        const uploadedUrl = `${imageHost}/${qiniuRes.key}`;
+                        addLog(`上传成功: ${uploadedUrl}`, 'success');
+                        uploaded_urls.push(uploadedUrl);
+                    } else {
+                        addLog(`上传失败: ${JSON.stringify(qiniuRes)}`, 'error');
+                        uploaded_urls.push(null);
+                    }
+                }
+                addLog(`图片上传完成，共 ${uploaded_urls.length} 张`, 'success');
+                return uploaded_urls;
+            } catch (err) {
+                addLog(`图片上传失败: ${err.message}`, 'error');
+                return images;
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            log.classList.add('show');
+            log.innerHTML = '';
+            submitBtn.disabled = true;
+            submitBtn.textContent = '同步中...';
+
+            const product_names_input = document.getElementById('product_name').value.trim();
+            const product_names = product_names_input.split(',').map(name => name.trim()).filter(name => name);
+            const x_app_token = document.getElementById('x_app_token').value.trim();
+
+            for (const product_name of product_names) {
+                addLog(`========================================`, 'info');
+                addLog(`正在同步商品: ${product_name}`, 'info');
+
+                try {
+                    // 第一步：获取商品ID
+                    addLog('正在获取商品ID...', 'info');
+                    const searchUrl = 'https://api.juanliuhui.com/v2/admin/productions';
+                    const searchRes = await fetch(searchUrl + '?' + new URLSearchParams({
+                        keyword: product_name,
+                        pitem_status: 1,
+                        choosed: true,
+                        inner_exhibition_park_id: 0,
+                        page: 1,
+                        per_page: 20
+                    }), {
+                        headers: { 'X-App-Token': x_app_token }
+                    });
+                    const searchData = await searchRes.json();
+                    const pitem_id = searchData.data.items[0].pitem_id;
+                    addLog(`商品ID获取成功: ${pitem_id}`, 'success');
+
+                    // 第二步：获取商品详情
+                    addLog('正在获取商品详情...', 'info');
+                    const detailRes = await fetch(`https://api.juanliuhui.com/v2/admin/productions/${pitem_id}`, {
+                        headers: { 'X-App-Token': x_app_token }
+                    });
+                    const detailData = await detailRes.json();
+                    const detail = detailData.data;
+
+                    const product_title = detail.custom_title;
+                    const product_describe = detail.custom_desc;
+                    const company_name = detail.supplier.name;
+                    const specification_name_prices = detail.v2_production_items;
+                    const head_images = detail.custom_head_pictures;
+                    const uploaded_urls = await uploadImages(head_images);
+                    const specification_name_list = detail.attribute1;
+                    const categories = detail.v2_inner_categories[0].name;
+                    const category_path = `食品/${categories}`;
+
+                    addLog(`商品标题: ${product_title}`, 'success');
+                    addLog(`商品分类: ${category_path}`, 'success');
+                    addLog(`供应商: ${company_name}`, 'success');
+                    addLog(`规格数量: ${specification_name_prices.length}`, 'success');
+                    addLog(`上传的图片URL: ${uploaded_urls}`, 'info');
+
+                    // 处理运费模板
+                    const template_items = detail.express_template_data.data;
+                    const shipping_fee_regions = {};
+                    const dismissed_regions = [];
+                    const keywords = ["省", "自治区", "特别行政区", "上海市", "北京市", "深圳市"];
+
+                    for (const item of template_items) {
+                        const region_names = item.cities
+                            .filter(city => keywords.some(k => city.name.includes(k)))
+                            .map(c => c.name);
+                        const price = item.base_price;
+
+                        if (item.base_price !== undefined) {
+                            region_names.forEach(name => shipping_fee_regions[name] = price);
+                        } else if (item.category === 'dismissed') {
+                            dismissed_regions.push(...region_names);
+                        }
+                    }
+                    addLog('运费模板处理完成', 'success');
+
+                    // 构建SKU
+                    const skus_list = specification_name_prices.map(spec => ({
+                        id: "",
+                        image: null,
+                        original_price: null,
+                        price: spec.agent_price / 100,
+                        promotion_end: null,
+                        promotion_price: null,
+                        promotion_start: null,
+                        promotion_tag: null,
+                        specs: { "规格": spec.attribute1 },
+                        stock: 100
+                    }));
+
+                    // 第三步：创建草稿商品
+                    addLog('正在创建草稿商品...', 'info');
+
+                    // 登录获取最新token
+                    const { accessToken: newAccessToken, client: newClient } = await login();
+
+                    const body = {
+                        product: {
+                            category_path: category_path,
+                            custom_field_values: { "供应商": company_name },
+                            description: product_describe,
+                            distribution_rule: null,
+                            images: uploaded_urls,
+                            name: product_name,
+                            shipping_rule: {
+                                default_shipping_fee: null,
+                                enabled: true,
+                                free_shipping_threshold: null,
+                                items_per_fee: 1,
+                                non_free_shipping: shipping_fee_regions,
+                                remark: "",
+                                restricted_provinces: dismissed_regions
+                            },
+                            skus: skus_list,
+                            spec_options: [{ "name": "规格", "values": specification_name_list }],
+                            status: "draft",
+                            tags: null,
+                            title: product_title
+                        }
+                    };
+
+                    const createRes = await fetch('https://store-merchant.deercal.com/api/merchant/products', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Referer': 'https://store-merchant.deercal.com/products/new',
+                            'Access-Token': newAccessToken,
+                            'Client': newClient,
+                            'Uid': 'wangyonghua@deercal.com',
+                            'X-Merchant-Code': 'VKHLTE0P'
+                        },
+                        body: JSON.stringify(body)
+                    });
+
+                    addLog(`响应状态: ${createRes.status}`, createRes.ok ? 'success' : 'error');
+
+                    if (createRes.ok) {
+                        const newToken = createRes.headers.get('access-token');
+                        if (newToken) {
+                            addLog(`新 Access-Token: ${newToken}`, 'info');
+                        }
+                        addLog(`商品 [${product_name}] 同步完成！`, 'success');
+                    } else {
+                        const errText = await createRes.text();
+                        addLog(`商品 [${product_name}] 创建失败: ${errText}`, 'error');
+                    }
+
+                } catch (err) {
+                    addLog(`商品 [${product_name}] 错误: ${err.message}`, 'error');
+                }
+            }
+
+            addLog(`========================================`, 'info');
+            addLog(`共同步 ${product_names.length} 个商品，全部完成！`, 'success');
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = '开始同步';
+        });
+    </script>
+</body>
+</html>

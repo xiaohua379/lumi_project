@@ -1,0 +1,12 @@
+{
+  "tasks": [
+    {
+      "id": "17d82da7",
+      "cron": "0 10-18 * * *",
+      "prompt": "执行 /Users/xiaohua/Downloads/test1/login.py 脚本",
+      "createdAt": 1776249532615,
+      "lastFiredAt": 1776742712630,
+      "recurring": true
+    }
+  ]
+}

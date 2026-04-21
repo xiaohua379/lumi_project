@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Node
+node_modules/
+
+# Images
+*.jpg
+*.png
+*.jpeg
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+
+# Playwright
+.playwright-cli/
+
+# Large files
+*.pen
+溯数智能商旅UI.pen
