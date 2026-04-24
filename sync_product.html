@@ -309,7 +309,7 @@
                     const uploaded_urls = await uploadImages(head_images);
                     const specification_name_list = detail.attribute1;
                     const categories = detail.v2_inner_categories[0].name;
-                    const category_path = `食品/${categories}`;
+                    const category_path = categories;
 
                     addLog(`商品标题: ${product_title}`, 'success');
                     addLog(`商品分类: ${category_path}`, 'success');
@@ -364,7 +364,7 @@
                             description: product_describe,
                             distribution_rule: null,
                             images: uploaded_urls,
-                            name: product_name,
+                            name: detail.custom_name,
                             shipping_rule: {
                                 default_shipping_fee: null,
                                 enabled: true,

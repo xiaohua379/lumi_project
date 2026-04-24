@@ -215,6 +215,7 @@ for product_name in product_names:
     get_product_details = requests.get(get_product_details_url, headers=headers_get)
 
     product_title = get_product_details.json()["data"]["custom_title"]
+    custom_name = get_product_details.json()["data"]["custom_name"]
     product_describe = get_product_details.json()["data"]["custom_desc"]
     company_name = get_product_details.json()["data"]["supplier"]["name"]
     specification_name_prices = get_product_details.json()["data"]["v2_production_items"]
@@ -273,7 +274,7 @@ for product_name in product_names:
     #     "X-Merchant-Code": x_Merchant_Code
     # }
     categories = get_product_details.json()['data']['v2_inner_categories'][0]['name']
-    category_path = f"食品/{categories}"
+    category_path = f"{categories}"
     body = {
         "product": {
             "category_path": category_path,
@@ -281,7 +282,7 @@ for product_name in product_names:
             "description": product_describe,
             "distribution_rule": None,
             "images": uploaded_urls,
-            "name": product_name,
+            "name": custom_name,
             "shipping_rule": {
                 "default_shipping_fee": None,
                 "enabled": True,
